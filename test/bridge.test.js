@@ -141,3 +141,44 @@ test("Queue: bad data is set aside, a blocked key does not hold up others", asyn
   await drain(q2, async () => { calls++; return sendOutcome({ status: 0 }); });
   assert.equal(calls, 1);
 });
+
+// Bridge 1.2: the lab owner asked LabXpro for this machine's raw log → the next heartbeat sends it, once
+test("Raw log: sent on the heartbeat only when LabXpro asks; nothing to send → a note on the status page", async () => {
+  const dir = tmp();
+  setLogDir(dir);
+  const sentLogs = [];
+  let wanted = true;
+  const cloud = {
+    heartbeat: async () => ({ success: true, data: { rawLogWanted: wanted } }),
+    rawLog: async (_key, text) => { sentLogs.push(text); wanted = false; return { success: true }; },
+  };
+  const d = new MachineDriver({ key: "mk_test_raw_log_key_000000000", label: "Raw Test" }, { cloud, queue: null });
+  // No raw log yet: nothing is sent, the status page says why
+  await d.heartbeat();
+  assert.equal(sentLogs.length, 0);
+  assert.match(d.status.note, /run one sample/);
+  // Today's raw log exists: sent once
+  const day = new Date().toISOString().slice(0, 10);
+  fs.writeFileSync(path.join(dir, `raw-Raw_Test-${day}.log`), "2026-11-28T10:00:00Z <- <STX>1H|\^&|||XN<CR>\n4R|1|^^^WBC|7.2|10*3/uL||N<CR>\n");
+  await d.heartbeat();
+  assert.equal(sentLogs.length, 1);
+  assert.match(sentLogs[0], /\^\^\^WBC\|7\.2/);
+  assert.equal(d.status.note, "");
+  // Not asked any more: not sent again
+  await d.heartbeat();
+  assert.equal(sentLogs.length, 1);
+});
+
+test("Raw log: a long file sends only its newest part, from a line start", async () => {
+  const dir = tmp();
+  setLogDir(dir);
+  const { readRawLog } = await import("../src/log.js");
+  const day = new Date().toISOString().slice(0, 10);
+  const lines = Array.from({ length: 5000 }, (_, i) => `line ${i} R|1|^^^HGB|13.${i % 10}|g/dL`).join("\n");
+  fs.writeFileSync(path.join(dir, `raw-Big-${day}.log`), lines);
+  const out = readRawLog("Big", 10_000);
+  assert.ok(out.length <= 10_000);
+  assert.match(out, /^line \d+ /);
+  assert.match(out, /line 4999 /);
+  assert.equal(readRawLog("Nothing-here"), "");
+});

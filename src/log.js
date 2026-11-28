@@ -23,3 +23,19 @@ export function rawLog(machine, dirArrow, buf) {
   for (const b of buf) s += NAMES[b] ?? (b < 0x20 || b > 0x7e ? `<${b.toString(16).padStart(2, "0")}>` : String.fromCharCode(b));
   write(`raw-${String(machine).replace(/[^\w-]+/g, "_")}-${day()}.log`, `${new Date().toISOString()} ${dirArrow} ${s}`);
 }
+
+/**
+ * This machine's raw log for LabXpro to check its codes (sent only when the lab owner asks, Bridge 1.2): today's file,
+ * else yesterday's; the newest part when it is long. "" when there is none yet.
+ */
+export function readRawLog(machine, maxChars = 190_000, now = new Date()) {
+  const safe = String(machine).replace(/[^\w-]+/g, "_");
+  for (const back of [0, 1]) {
+    const d = new Date(now.getTime() - back * 86_400_000).toISOString().slice(0, 10);
+    try {
+      const text = fs.readFileSync(path.join(dir, `raw-${safe}-${d}.log`), "utf8");
+      if (text.trim()) return text.length > maxChars ? text.slice(text.length - maxChars).replace(/^[^\n]*\n/, "") : text;
+    } catch { /* no file that day */ }
+  }
+  return "";
+}

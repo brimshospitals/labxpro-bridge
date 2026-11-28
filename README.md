@@ -7,6 +7,7 @@ Sends results from lab analyzers to [LabXpro](https://www.labxpro.in). It runs o
 - **Host query:** when the analyzer scans a tube, it asks LabXpro which tests to run.
 - **Internet cuts:** results wait on disk and are sent when the connection is back. Each result is stored once.
 - **Status page:** http://localhost:4545 on that computer. The raw analyzer log is kept for setting up test codes.
+- **Checking a setup (1.2):** when the lab owner presses **Ask the Bridge to send today's log** in LabXpro (Machines, with the lab's OK), the Bridge sends that machine's raw log once. It never sends a log nobody asked for. LabXpro removes patient names, IDs, sample numbers and phone numbers before saving it.
 
 ## Install on the lab computer
 

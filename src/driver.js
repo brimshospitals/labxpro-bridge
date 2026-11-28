@@ -6,7 +6,7 @@ import { AstmReceiver, parseAstm, buildFrames, buildQueryReply as astmQueryReply
 import { MllpReceiver, parseHl7, hl7Results, hl7QuerySample, buildAck, buildQueryReply as hl7QueryReply, frame } from "./hl7.js";
 import { TextReceiver, parseText } from "./text.js";
 import { quirksFor } from "./quirks.js";
-import { log, rawLog } from "./log.js";
+import { log, rawLog, readRawLog } from "./log.js";
 
 export const keyId = (key) => createHash("sha256").update(String(key)).digest("hex").slice(0, 12);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -35,7 +35,32 @@ export class MachineDriver {
   async start() {
     await this.loadConfig();
     this.timers.push(setInterval(() => this.loadConfig(), CONFIG_EVERY));
-    this.timers.push(setInterval(() => this.cloud.heartbeat(this.key), HEARTBEAT_EVERY));
+    this.timers.push(setInterval(() => this.heartbeat(), HEARTBEAT_EVERY));
+  }
+
+  /** Tell LabXpro the bridge is running; when the lab owner asked for this machine's raw log, send it (once). */
+  async heartbeat() {
+    const r = await this.cloud.heartbeat(this.key);
+    if (r?.data?.rawLogWanted && !this.sendingLog) await this.sendRawLog();
+    return r;
+  }
+
+  async sendRawLog() {
+    this.sendingLog = true;
+    try {
+      const text = readRawLog(this.name);
+      if (text.trim().length < 20) {
+        this.status.note = "LabXpro asked for this machine's raw log: run one sample, it is sent within a minute";
+        return { sent: false };
+      }
+      const res = await this.cloud.rawLog(this.key, text);
+      if (res.success) { this.status.note = ""; log("info", `[${this.name}] raw log sent to LabXpro (asked by the lab owner)`); return { sent: true }; }
+      this.status.note = `Raw log not sent: ${res.message || `HTTP ${res.status}`}`;
+      log("warn", `[${this.name}] raw log: ${this.status.note}`);
+      return { sent: false };
+    } finally {
+      this.sendingLog = false;
+    }
   }
 
   stop() {

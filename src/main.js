@@ -79,7 +79,7 @@ http.createServer((req, res) => {
 <p>Server: ${esc(s.server)} · Internet: <b class="${s.internet === "ok" ? "ok" : "bad"}">${esc(s.internet)}</b>${s.lastSent ? ` · last sent ${esc(new Date(s.lastSent).toLocaleString())}` : ""}</p>
 <p>Results waiting to be sent: <b>${s.waiting}</b>${s.refused ? ` · refused by LabXpro: <b class="bad">${s.refused}</b> (see the data/failed folder)` : ""}${s.lastError && s.internet !== "ok" ? ` · <span class="bad">${esc(s.lastError)}</span>` : ""}</p>
 <table><tr><th>Machine</th><th>Connection</th><th>Protocol</th><th>Results</th><th>Last sample</th><th>Problem</th></tr>
-${s.machines.map((m) => `<tr><td>${esc(m.name)}</td><td>${esc(m.state)}</td><td>${esc(m.protocol.toUpperCase())}${m.hostQuery ? " + asks for tests" : ""}</td><td>${m.results} (queries ${m.queries})</td><td>${esc(m.lastSampleId)} ${m.lastAt ? esc(new Date(m.lastAt).toLocaleTimeString()) : ""}</td><td class="bad">${esc(m.error)}</td></tr>`).join("")}
+${s.machines.map((m) => `<tr><td>${esc(m.name)}</td><td>${esc(m.state)}</td><td>${esc(m.protocol.toUpperCase())}${m.hostQuery ? " + asks for tests" : ""}</td><td>${m.results} (queries ${m.queries})</td><td>${esc(m.lastSampleId)} ${m.lastAt ? esc(new Date(m.lastAt).toLocaleTimeString()) : ""}</td><td class="bad">${esc(m.error || m.note || "")}</td></tr>`).join("")}
 </table><p style="color:#64748b">This page refreshes every 10 seconds. Logs are in the logs folder.</p>`);
 }).listen(port, "127.0.0.1", () => log("info", `status page: http://localhost:${port}`))
   .on("error", (e) => log("warn", `status page not started: ${e.message}`));

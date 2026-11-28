@@ -1,5 +1,5 @@
 // Calls to LabXpro (lims/app/api/instrument/v1). Every call carries the machine's key.
-export const VERSION = "1.1.0";
+export const VERSION = "1.2.0";
 
 export function makeCloud(server, { fetchImpl = globalThis.fetch } = {}) {
   const base = String(server || "").replace(/\/+$/, "");
@@ -25,6 +25,8 @@ export function makeCloud(server, { fetchImpl = globalThis.fetch } = {}) {
     heartbeat: (key) => call(key, "/heartbeat", { method: "POST", timeoutMs: 10000 }),
     // Analyzers wait only a few seconds for the tests of a tube
     orders: (key, sampleId, timeoutMs = 4000) => call(key, `/orders?sampleId=${encodeURIComponent(sampleId)}`, { timeoutMs }),
+    // The raw log, only when LabXpro says the owner asked for it (heartbeat → rawLogWanted)
+    rawLog: (key, text) => call(key, "/raw-log", { method: "POST", body: { log: text }, timeoutMs: 30000 }),
     result: (key, rec) => call(key, "/results", { method: "POST", body: { messageId: rec.messageId, sampleId: rec.sampleId, values: rec.values, raw: rec.raw } }),
   };
 }
